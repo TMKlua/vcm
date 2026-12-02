@@ -77,6 +77,7 @@ export default function ProductView({ slug }: { slug: string }) {
   const [number, setNumber] = useState("");
   const [view, setView] = useState<"front" | "back">("front");
   const [sizeError, setSizeError] = useState(false);
+  const [flocError, setFlocError] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [added, setAdded] = useState(false);
   const [altOn, setAltOn] = useState(false);
@@ -90,6 +91,7 @@ export default function ProductView({ slug }: { slug: string }) {
 
   function togglePersonalize(on: boolean) {
     setPersonalize(on);
+    if (!on) setFlocError(false);
     if (canFlip) setView(on ? "back" : "front");
   }
 
@@ -97,6 +99,13 @@ export default function ProductView({ slug }: { slug: string }) {
     if (product.sizes && product.sizes.length > 1 && !size) {
       setSizeError(true);
       document.getElementById("tailles")?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+      return;
+    }
+    // Flocage coché : prénom et numéro obligatoires, sinon le club ne sait
+    // pas quoi imprimer. Pour un tee-shirt sans flocage, décocher l'option.
+    if (personalize && (!name.trim() || !number.trim())) {
+      setFlocError(true);
+      document.getElementById("flocage")?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
       return;
     }
     fly(stageRef.current, product.slug, color.name);
@@ -309,7 +318,7 @@ export default function ProductView({ slug }: { slug: string }) {
 
               {/* Flocage */}
               {product.personalization && (
-                <div className="mt-8 rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+                <div id="flocage" className={`mt-8 rounded-2xl border bg-white/[0.03] p-5 ${flocError ? "border-fuchsia-vcm/60" : "border-white/10"}`}>
                   <label className="flex cursor-pointer items-center justify-between gap-4">
                     <span>
                       <span className="block font-semibold text-white">Flocage {fieldLabel.toLowerCase()} + numéro</span>
@@ -338,7 +347,12 @@ export default function ProductView({ slug }: { slug: string }) {
                             <input
                               value={name}
                               maxLength={12}
-                              onChange={(e) => setName(e.target.value.replace(/[^\p{L} '-]/gu, ""))}
+                              onChange={(e) => {
+                                setName(e.target.value.replace(/[^\p{L} '-]/gu, ""));
+                                setFlocError(false);
+                              }}
+                              required
+                              aria-invalid={flocError && !name.trim()}
                               onFocus={() => canFlip && setView("back")}
                               placeholder={included ? "OLIVIA" : "DUPONT"}
                               className="mt-1.5 w-full rounded-xl border border-white/15 bg-ink px-4 py-3 text-base uppercase text-white outline-none placeholder:text-white/25 focus:border-fuchsia-vcm/60"
@@ -350,14 +364,25 @@ export default function ProductView({ slug }: { slug: string }) {
                               value={number}
                               inputMode="numeric"
                               maxLength={2}
-                              onChange={(e) => setNumber(e.target.value.replace(/\D/g, "").slice(0, 2))}
+                              onChange={(e) => {
+                                setNumber(e.target.value.replace(/\D/g, "").slice(0, 2));
+                                setFlocError(false);
+                              }}
+                              required
+                              aria-invalid={flocError && !number.trim()}
                               onFocus={() => canFlip && setView("back")}
                               placeholder={included ? "17" : "92"}
                               className="mt-1.5 w-full rounded-xl border border-white/15 bg-ink px-4 py-3 text-center font-display text-xl text-white outline-none placeholder:text-white/25 focus:border-fuchsia-vcm/60"
                             />
                           </label>
                         </div>
-                        <p className="mt-3 text-xs text-white/50">12 lettres maximum, numéro de 0 à 99. L&apos;aperçu se met à jour au dos.</p>
+                        {flocError ? (
+                          <p role="alert" className="mt-3 text-sm text-fuchsia-vcm">
+                            Indiquez le {fieldLabel.toLowerCase()} et le numéro à floquer, ou décochez le flocage.
+                          </p>
+                        ) : (
+                          <p className="mt-3 text-xs text-white/50">{fieldLabel} et numéro obligatoires · 12 lettres maximum, numéro de 0 à 99. L&apos;aperçu se met à jour au dos.</p>
+                        )}
                       </motion.div>
                     )}
                   </AnimatePresence>

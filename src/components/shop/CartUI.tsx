@@ -226,7 +226,9 @@ export function CartDrawer() {
                               {l.size ? ` · ${l.size}` : ""}
                               {l.flocage?.name || l.flocage?.number
                                 ? ` · Flocage ${[l.flocage.name, l.flocage.number].filter(Boolean).join(" ")}`
-                                : ""}
+                                : p.personalization
+                                  ? " · Sans flocage"
+                                  : ""}
                             </p>
                             <div className="mt-auto flex items-center justify-between pt-2">
                               <div className="flex items-center rounded-full border border-white/15">

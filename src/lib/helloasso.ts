@@ -99,3 +99,46 @@ export function getCheckoutIntent(id: string | number) {
 export function isPaid(intent: CheckoutIntent): boolean {
   return Boolean(intent.order?.payments?.some((p) => p.state === "Authorized" || p.state === "Processed"));
 }
+
+/* ── Lecture des commandes (back-office du site) ─────────────────────────── */
+
+export interface HelloAssoOrder {
+  id: number;
+  date: string;
+  formType: string;
+  checkoutIntentId?: number;
+  payer?: { firstName?: string; lastName?: string; email?: string };
+  amount?: { total: number };
+  items?: { name?: string; amount?: number; state?: string }[];
+  payments?: { id: number; state: string; amount: number; date?: string; paymentReceiptUrl?: string }[];
+}
+
+/**
+ * Commandes « Checkout » (paiements lancés par le site) depuis une date,
+ * toutes pages confondues, de la plus récente à la plus ancienne.
+ */
+export async function listCheckoutOrders(from: string): Promise<HelloAssoOrder[]> {
+  const all: HelloAssoOrder[] = [];
+  let token: string | undefined;
+  for (let page = 0; page < 30; page++) {
+    const q = new URLSearchParams({ formTypes: "Checkout", pageSize: "100", withDetails: "true", from });
+    if (token) q.set("continuationToken", token);
+    const res = await call<{ data?: HelloAssoOrder[]; pagination?: { continuationToken?: string } }>(`/orders?${q}`);
+    const data = res.data ?? [];
+    all.push(...data);
+    token = res.pagination?.continuationToken;
+    if (data.length < 100 || !token) break;
+  }
+  return all;
+}
+
+const metadataCache = new Map<number, Record<string, unknown> | null>();
+
+/** Détail attaché au paiement par le site (tailles, flocages, contact). Immuable : mis en cache. */
+export async function checkoutMetadata(intentId: number): Promise<Record<string, unknown> | null> {
+  if (metadataCache.has(intentId)) return metadataCache.get(intentId)!;
+  const intent = await getCheckoutIntent(intentId);
+  const meta = intent.metadata ?? null;
+  metadataCache.set(intentId, meta);
+  return meta;
+}

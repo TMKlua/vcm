@@ -25,6 +25,8 @@ export interface PricedLine {
   color: string;
   size?: string;
   flocage?: { name?: string; number?: string };
+  /** L'article se floque : sans flocage, le libellé le dit explicitement. */
+  personalizable?: boolean;
   qty: number;
   unit: number;
 }
@@ -58,10 +60,11 @@ export function priceOrder(rawLines: unknown, delivery: unknown, donation: unkno
     if (color !== raw.color) return { ok: false, error: `Coloris indisponible pour ${p.name}.` };
     const size = clean(raw.size, 20) || undefined;
     if (p.sizes?.length ? !size || !p.sizes.includes(size) : size) return { ok: false, error: `Taille invalide pour ${p.name}.` };
-    const flocage = p.personalization
+    const floc = p.personalization
       ? { name: clean(raw.flocage?.name, 20) || undefined, number: clean(raw.flocage?.number, 3) || undefined }
       : undefined;
-    lines.push({ slug: p.slug, name: p.name, color, size, flocage, qty, unit: unitPrice(p, flocage) });
+    const flocage = floc?.name || floc?.number ? floc : undefined;
+    lines.push({ slug: p.slug, name: p.name, color, size, flocage, personalizable: Boolean(p.personalization), qty, unit: unitPrice(p, flocage) });
   }
 
   const subtotal = lines.reduce((s, l) => s + l.unit * l.qty, 0);
@@ -74,7 +77,8 @@ export function priceOrder(rawLines: unknown, delivery: unknown, donation: unkno
 export function orderLabel(order: PricedOrder): string {
   const parts = order.lines.map((l) => {
     const floc = [l.flocage?.name, l.flocage?.number].filter(Boolean).join(" ");
-    return `${l.qty}× ${l.name} ${l.color}${l.size ? ` ${l.size}` : ""}${floc ? ` «${floc}»` : ""}`;
+    const mark = floc ? ` «${floc}»` : l.personalizable ? " «sans flocage»" : "";
+    return `${l.qty}× ${l.name} ${l.color}${l.size ? ` ${l.size}` : ""}${mark}`;
   });
   const label = `Boutique VCM : ${parts.join(", ")}`;
   return label.length > 250 ? `${label.slice(0, 247)}…` : label;

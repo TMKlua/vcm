@@ -20,6 +20,7 @@ import {
   LogOut,
   Menu,
   RefreshCw,
+  ShoppingBag,
 } from "lucide-react";
 
 import { AdminDraftProvider, useAdminDraft } from "@/admin/useAdminDraft";
@@ -37,11 +38,13 @@ import FaqEditor from "@/admin/editors/FaqEditor";
 import TimelineEditor from "@/admin/editors/TimelineEditor";
 import SeoEditor from "@/admin/editors/SeoEditor";
 import ImportExport from "@/admin/editors/ImportExport";
+import ShopOrders from "@/admin/editors/ShopOrders";
 
 /* ── Section registry ───────────────────────────────────────────────────── */
 
 type SectionId =
   | "dashboard"
+  | "shop"
   | "text"
   | "club"
   | "stats"
@@ -61,6 +64,7 @@ const SECTIONS: {
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
   { id: "dashboard", label: "Tableau de bord", icon: LayoutDashboard },
+  { id: "shop", label: "Boutique", icon: ShoppingBag },
   { id: "text", label: "Textes du site", icon: Type },
   { id: "club", label: "Infos club", icon: Building2 },
   { id: "stats", label: "Chiffres clés", icon: BarChart3 },
@@ -269,8 +273,10 @@ function Dashboard() {
             contre le document et étiraient sa zone de défilement, ce qui
             laissait la fenêtre défiler de quelques dizaines de pixels. */}
         <main className="relative flex-1 overflow-y-auto px-4 py-8 lg:px-8">
-          <div className="mx-auto max-w-3xl">
-            {!ready ? (
+          <div className={`mx-auto ${section === "shop" ? "max-w-5xl" : "max-w-3xl"}`}>
+            {section === "shop" ? (
+              <ShopOrders />
+            ) : !ready ? (
               <p className="text-sm text-white/50">Chargement du contenu…</p>
             ) : section === "dashboard" ? (
               <DashboardHome onNavigate={setSection} />

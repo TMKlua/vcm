@@ -4,6 +4,7 @@ import { cache } from "react";
 import { get, put, BlobPreconditionFailedError } from "@vercel/blob";
 
 import { defaultContent } from "./defaults";
+import { localizeContent } from "./blob-fallback";
 import { imagePathname } from "./images";
 import { deepMerge } from "./merge";
 import type { DeepPartial, SiteContent } from "./types";
@@ -104,7 +105,12 @@ export async function readContent(): Promise<ContentSnapshot> {
  * mémoire est vidée à la fin de la requête, donc une publication reste visible
  * immédiatement — exactement comme avec `readContent` seul.
  */
-export const getContent = cache(readContent);
+export const getContent = cache(async (): Promise<ContentSnapshot> => {
+  const snapshot = await readContent();
+  // Images du store public servies depuis public/images/uploads/ (store
+  // bloqué le 2026-12-06, voir blob-fallback.ts).
+  return { ...snapshot, content: localizeContent(snapshot.content) };
+});
 
 export type WriteResult =
   // `etag` is null if the blob could not be re-read right after writing; the

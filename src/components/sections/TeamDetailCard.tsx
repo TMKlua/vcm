@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { isLostImage } from "@/content/blob-fallback";
 import {
   Baby,
   Users,
@@ -245,7 +246,7 @@ function SubTeamCard({ sub, rosterLabel }: { sub: SubTeam; rosterLabel: string }
   return (
     <div className="flex h-full flex-col gap-4 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5 transition-colors duration-300 hover:border-violet-500/30 hover:bg-violet-700/[0.06] sm:flex-row sm:gap-5">
       {/* Photo — masquée si la sous-équipe n'en a pas */}
-      {sub.image && (
+      {sub.image && !isLostImage(sub.image) && (
         <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded-xl sm:aspect-square sm:w-32">
           {/* Plain <img> : la source peut être une URL du blob ou un chemin local. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}

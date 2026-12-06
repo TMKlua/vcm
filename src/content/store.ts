@@ -39,11 +39,17 @@ export interface ContentSnapshot {
   /** ETag of the stored blob, or null when nothing has been saved yet. */
   etag: string | null;
   updatedAt: string | null;
+  /**
+   * True quand le store est configuré mais que sa lecture a échoué : le
+   * contenu servi est alors celui du code, PAS le contenu publié. Aucune
+   * écriture ne doit partir d'un tel état.
+   */
+  degraded: boolean;
 }
 
 /** Snapshot used whenever the blob is missing, unreadable or malformed. */
-function fallbackSnapshot(): ContentSnapshot {
-  return { content: defaultContent, etag: null, updatedAt: null };
+function fallbackSnapshot(degraded = false): ContentSnapshot {
+  return { content: defaultContent, etag: null, updatedAt: null, degraded };
 }
 
 /** True once the private content store is wired up. */
@@ -73,14 +79,16 @@ export async function readContent(): Promise<ContentSnapshot> {
       access: "private",
       useCache: false,
     });
-    if (!result || result.statusCode !== 200) return fallbackSnapshot();
+    // `null` = aucun content.json encore publié : situation normale.
+    if (!result) return fallbackSnapshot();
+    if (result.statusCode !== 200) return fallbackSnapshot(true);
 
     const text = await new Response(result.stream).text();
     const parsed = JSON.parse(text) as Partial<ContentEnvelope>;
 
     if (!parsed || typeof parsed !== "object" || !parsed.content) {
       console.warn("[content] envelope malformée dans le blob, repli sur les valeurs par défaut");
-      return fallbackSnapshot();
+      return fallbackSnapshot(true);
     }
 
     return {
@@ -90,10 +98,11 @@ export async function readContent(): Promise<ContentSnapshot> {
       content: deepMerge(defaultContent, parsed.content as DeepPartial<SiteContent>),
       etag: result.blob.etag,
       updatedAt: parsed.updatedAt ?? null,
+      degraded: false,
     };
   } catch (err) {
     console.warn("[content] lecture du blob impossible, repli sur les valeurs par défaut", err);
-    return fallbackSnapshot();
+    return fallbackSnapshot(true);
   }
 }
 
@@ -117,7 +126,8 @@ export type WriteResult =
   // next save then simply skips the conflict check rather than failing.
   | { ok: true; etag: string | null; updatedAt: string }
   | { ok: false; reason: "conflict" }
-  | { ok: false; reason: "unconfigured" };
+  | { ok: false; reason: "unconfigured" }
+  | { ok: false; reason: "unavailable" };
 
 /**
  * Persist new content, guarded by the ETag the caller last read.
@@ -139,11 +149,15 @@ export async function writeContent(
   // when they don't, every save from the admin fails with a conflict that no
   // amount of reloading can clear, because reloading just serves the same
   // unusable value again. Comparing like with like cannot fail that way.
-  if (expectedEtag !== null) {
-    const current = await readContent();
-    if (current.etag !== null && current.etag !== expectedEtag) {
-      return { ok: false, reason: "conflict" };
-    }
+  //
+  // La comparaison est faite à CHAQUE enregistrement, y compris quand le
+  // client n'a pas d'ETag : un admin ouvert pendant une panne du store a
+  // chargé les valeurs du code (etag null) et ne doit jamais pouvoir écraser
+  // le contenu publié avec elles. Et si le store est illisible, on refuse.
+  const current = await readContent();
+  if (current.degraded) return { ok: false, reason: "unavailable" };
+  if (current.etag !== expectedEtag) {
+    return { ok: false, reason: "conflict" };
   }
 
   const envelope: ContentEnvelope = {

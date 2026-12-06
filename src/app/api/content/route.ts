@@ -102,6 +102,15 @@ export async function POST(request: Request) {
         { status: 409 },
       );
     }
+    if (result.reason === "unavailable") {
+      return NextResponse.json(
+        {
+          error:
+            "Le stockage du contenu est inaccessible : le site affiche une version de secours. Enregistrement bloqué pour ne pas écraser le contenu publié.",
+        },
+        { status: 503 },
+      );
+    }
     return NextResponse.json(
       { error: "Stockage non configuré (BLOB_STORE_ID manquant)." },
       { status: 500 },

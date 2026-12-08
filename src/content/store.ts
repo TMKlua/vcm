@@ -1,6 +1,7 @@
 import "server-only";
 
 import { cache } from "react";
+import { unstable_cache } from "next/cache";
 import { get, put, BlobPreconditionFailedError } from "@vercel/blob";
 
 import { defaultContent } from "./defaults";
@@ -114,10 +115,41 @@ export async function readContent(): Promise<ContentSnapshot> {
  * mémoire est vidée à la fin de la requête, donc une publication reste visible
  * immédiatement — exactement comme avec `readContent` seul.
  */
+/** Tag du cache de contenu, vidé par chaque enregistrement depuis /admin. */
+export const CONTENT_CACHE_TAG = "content";
+
+/**
+ * Lecture du blob mise en cache entre les requêtes.
+ *
+ * Avant le 2026-12-08, CHAQUE affichage de page relisait `content.json` dans
+ * le store : visiteurs, robots, prefetch… Sur l'offre Hobby, ce volume
+ * d'opérations a dépassé le quota et Vercel a suspendu les deux stores.
+ * Désormais le blob n'est relu qu'une fois par heure au plus, ou juste après
+ * un enregistrement (POST /api/content vide le cache via CONTENT_CACHE_TAG) :
+ * une modification reste visible immédiatement.
+ *
+ * Une lecture dégradée lève une erreur pour ne PAS être mise en cache : la
+ * requête suivante retentera le store au lieu de servir le repli une heure.
+ */
+const readContentCached = unstable_cache(
+  async (): Promise<ContentSnapshot> => {
+    const snapshot = await readContent();
+    if (snapshot.degraded) throw new Error("content store unavailable");
+    return snapshot;
+  },
+  ["vcm-content"],
+  { tags: [CONTENT_CACHE_TAG], revalidate: 3600 },
+);
+
 export const getContent = cache(async (): Promise<ContentSnapshot> => {
-  const snapshot = await readContent();
-  // Images du store public servies depuis public/images/uploads/ (store
-  // bloqué le 2026-12-06, voir blob-fallback.ts).
+  let snapshot: ContentSnapshot;
+  try {
+    snapshot = await readContentCached();
+  } catch {
+    snapshot = fallbackSnapshot(true);
+  }
+  // Images du store public servies depuis public/images/uploads/ (voir
+  // blob-fallback.ts) : le site ne consomme plus de transfert Blob pour elles.
   return { ...snapshot, content: localizeContent(snapshot.content) };
 });
 

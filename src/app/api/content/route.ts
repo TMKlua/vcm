@@ -2,7 +2,15 @@ import { NextResponse } from "next/server";
 
 import { isAuthorized } from "@/admin/apiAuth";
 import { collectDataUrls, parseDataUrl, replaceDataUrls } from "@/content/images";
-import { isImageStoreConfigured, readContent, uploadImage, writeContent } from "@/content/store";
+import { revalidateTag } from "next/cache";
+
+import {
+  CONTENT_CACHE_TAG,
+  isImageStoreConfigured,
+  readContent,
+  uploadImage,
+  writeContent,
+} from "@/content/store";
 import { validateContent } from "@/content/validate";
 import type { SiteContent } from "@/content/types";
 
@@ -116,6 +124,10 @@ export async function POST(request: Request) {
       { status: 500 },
     );
   }
+
+  // Vide le cache de contenu : la modification est visible dès la requête
+  // suivante, sur tous les appareils.
+  revalidateTag(CONTENT_CACHE_TAG, { expire: 0 });
 
   return NextResponse.json({
     ok: true,

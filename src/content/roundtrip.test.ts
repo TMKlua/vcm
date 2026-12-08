@@ -87,11 +87,14 @@ describe("aller-retour de sauvegarde des nouvelles clés", () => {
 
     const reread = deepMerge(defaultContent, ancien as DeepPartial<SiteContent>);
 
-    expect(reread.seo?.favicon).toBe("/icon.png");
-    expect(reread.text.nav?.home).toBe("Accueil");
+    expect(reread.seo?.favicon).toBe(defaultContent.seo?.favicon);
+    expect(reread.seo?.favicon).toBeTruthy();
+    expect(reread.text.nav?.home).toBe(defaultContent.text.nav?.home);
+    expect(reread.text.nav?.home).toBeTruthy();
     expect(reread.text.pages.sportSante.image).toBe(
-      "/images/teams/sport-sante.jpg",
+      defaultContent.text.pages.sportSante.image,
     );
+    expect(reread.text.pages.sportSante.image).toBeTruthy();
   });
 
   it("envoie au stockage d'images une photo déposée dans un nouveau champ", () => {
